@@ -1,5 +1,6 @@
 import asyncio
 import msvcrt
+from pathlib import Path
 
 from player import SMTCPlayer
 from provider import get_lines, line_at
@@ -9,11 +10,13 @@ from art import get_art
 
 CLIENT_ID = "PASTE_YOUR_APPLICATION_ID"
 OFFSET = 0.5  # seconds; raise it if lyrics lag
+HERE = Path(__file__).resolve().parent
 
 
 async def main():
     player, sink = SMTCPlayer(), DiscordSink(CLIENT_ID)
     current, lines, paused = None, [], False
+    written = None
     try:
         while True:
             if msvcrt.kbhit():
@@ -45,10 +48,17 @@ async def main():
                 continue  # read a fresh position
 
             if lines:
-                line = line_at(lines, track.position + OFFSET) or "♪ instrumental ♪"
+                line = line_at(lines, track.position + OFFSET)
             else:
-                line = "♪ no synced lyrics ♪"
-            await sink.show(f"{emoji} {line}", f"{track.title} by {track.artist}", art)
+                line = ""
+            if line != written:  # share the line with the headquarters app
+                try:
+                    (HERE / "line.txt").write_text(line, encoding="utf-8")
+                    written = line
+                except OSError:
+                    pass  # file busy, try again next time
+            icon = "" if (HERE / "emojis_off").exists() else emoji
+            await sink.show(f"{icon} {line}".strip() if line else None, f"{track.title} by {track.artist}", art)
             await asyncio.sleep(0.25)
     finally:
         await sink.clear()

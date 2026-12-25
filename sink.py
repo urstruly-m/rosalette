@@ -34,7 +34,7 @@ class DiscordSink:
             await self.rpc.update(
                 activity_type=ActivityType.LISTENING,
                 status_display_type=StatusDisplayType.DETAILS,
-                details=fit(line),
+                details=fit(line) if line else None,
                 state=fit(label),
                 large_image=art,
             )
